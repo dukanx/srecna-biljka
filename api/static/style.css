@@ -277,6 +277,15 @@ svg { display: block; }
 .select-wrap svg { position: absolute; right: 0; pointer-events: none; }
 .select-wrap select:focus-visible { outline: 2px solid var(--st); outline-offset: 2px; border-radius: 6px; }
 
+/* Padajucu listu crta sam browser, na svojoj podlozi. Boja selecta je providna
+   (--txt2 je 66% alfe) jer tako treba da izgleda zatvoren, u redu kartice, ali
+   u popupu se ta providnost kompozituje preko druge pozadine i tekst izbledi.
+   Opcije zato dobijaju pune boje. */
+.select-wrap select option {
+  color: var(--txt);
+  background-color: var(--bg);
+}
+
 .select-wrap.pill select {
   background: var(--fill);
   border-radius: 999px;
