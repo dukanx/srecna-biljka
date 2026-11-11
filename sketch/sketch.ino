@@ -51,7 +51,15 @@ bool lastDrawnBlink = false;
 unsigned long blinkStart   = 0;
 unsigned long lastBlinkEnd = 0;
 
-const unsigned long READ_INTERVAL_MS  = 30000;
+// Interval je stisnut sa dve strane. Neon suspenduje bazu posle 5 minuta bez
+// konekcije i naplacuje sate budnosti, ne upite, pa retko slanje stedi. Render
+// gasi besplatan servis posle 15 minuta bez saobracaja, pa precesto cutanje
+// donosi hladan start. Trinaest minuta je ispod oba praga, sa dva minuta rezerve
+// za trajanje samog zahteva.
+//
+// Cena je rezolucija: nesto vise od 4 tacke na sat umesto 120. Za vlaznost koja
+// pada oko 1.4% dnevno to je i dalje gusto.
+const unsigned long READ_INTERVAL_MS  = 13UL * 60UL * 1000UL;
 const unsigned long WIFI_RETRY_MS     = 10000;
 const unsigned long BLINK_INTERVAL_MS = 4000;
 const unsigned long BLINK_DURATION_MS = 150;
@@ -88,8 +96,10 @@ WiFiClientSecure secureClient;
 
 bool beginRequest(HTTPClient &http, const String &path) {
   String url = String(API_BASE) + path;
-  http.setConnectTimeout(10000);
-  http.setTimeout(10000);
+  // Render gasi besplatan servis posle 15 minuta bez saobracaja, a hladan start
+  // traje i po minut. Kratak timeout bi tu izgubio ocitavanje, a ponavljanja nema.
+  http.setConnectTimeout(60000);
+  http.setTimeout(60000);
   if (url.startsWith("https://")) {
     // Bez provere sertifikata. Ugrađen root sertifikat ima rok trajanja, posle
     // kog uređaj prestaje da šalje dok se ne reflešuje.

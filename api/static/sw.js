@@ -1,6 +1,6 @@
 /* Service worker — Srećna biljka PWA */
 
-const CACHE = "srecna-biljka-v11";
+const CACHE = "srecna-biljka-v12";
 
 // App shell koji keširamo da dashboard radi i offline
 const APP_SHELL = [

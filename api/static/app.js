@@ -1,6 +1,9 @@
 /* Srećna biljka — PWA dashboard logika */
 
-const REFRESH_MS = 30000; // ESP32 šalje na 30s
+// Uređaj šalje na 15 minuta, pa češće osvežavanje ionako pokazuje isti broj.
+// Svaki zahtev budi bazu na 5 minuta, pa zaboravljen tab ume da je drži budnom
+// danima — zato se anketiranje i zaustavlja kad prozor nije vidljiv.
+const REFRESH_MS = 300000;
 
 // ── ikonice ──────
 const ICON_PATHS = {
@@ -809,6 +812,17 @@ async function toggleNotifications() {
 }
 
 // ── Inicijalizacija ────────────────────────────────────────────
+let pollTimer = null;
+
+function startPolling() {
+  if (pollTimer === null) pollTimer = setInterval(refresh, REFRESH_MS);
+}
+
+function stopPolling() {
+  clearInterval(pollTimer);
+  pollTimer = null;
+}
+
 async function refresh() {
   try {
     await Promise.all([loadState(), loadHistory(), loadPump()]);
@@ -854,7 +868,15 @@ async function init() {
   await loadPumpDevice();
   await loadProfiles();
   await refresh();
-  setInterval(refresh, REFRESH_MS);
+  startPolling();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      stopPolling();
+    } else {
+      refresh();
+      startPolling();
+    }
+  });
 }
 
 init();
