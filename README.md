@@ -36,13 +36,17 @@ plant outranks an angry one, an angry one outranks a sleepy one.
 
 | State | Condition | Message |
 |---|---|---|
-| **Žedna** (thirsty) | soil humidity < 30% | needs water |
+| **Žedna** (thirsty) | soil humidity < 45% (profile `soil_thirsty`) | needs water |
 | **Ljuta** (angry) | temperature > 30 °C, or CO₂ > 1000 ppm | move away from heat / ventilate |
 | **Pospana** (sleepy) | light < 500 lux | move somewhere brighter |
 | **Srećna** (happy) | everything within range | all good |
 | **Spava** (night) | between 19:00 and 09:00 local time | — |
 
 Every state also carries a reason, so the notification says why, not only what.
+
+Thirst has hysteresis: the plant turns thirsty below the profile's threshold and stops
+being thirsty only once soil humidity is 3 points above it. Moisture drifting around the
+threshold would otherwise flip the state, and send a push, on nearly every reading.
 
 Between 19:00 and 09:00 the plant is asleep: darkness is expected, so it is not
 reported, and only thirst and heat still send a notification. The window and the
@@ -54,6 +58,8 @@ timezone come from `NIGHT_FROM`, `NIGHT_TO` and `TIMEZONE`.
 - A push goes out only on an actual state change. `plant_state_log` holds the last known
   state, so a plant that stays thirsty notifies once instead of every 30 seconds.
 - Web Push over VAPID. Keys come from `gen_vapid.py`, delivery through `pywebpush`.
+  Each push asks the push service to hold it for 6 hours (`PUSH_TTL`) if the phone is
+  asleep or offline, and thirst and heat go out with high urgency.
 - The dashboard is an installable PWA with a manifest and service worker. Charts are
   inline SVG, so there is no charting library to download.
 - The OLED renders the state locally and keeps working when the API does not.
