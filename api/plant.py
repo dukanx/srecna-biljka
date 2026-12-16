@@ -25,6 +25,13 @@ SILENT_STATES = {"night"}
 # svetlo u sobi ne treba da donese "Srećna" u pola jedanaest uveče.
 NIGHT_ALERT_STATES = {"thirsty", "angry"}
 
+# Histereza za žeđ, u procentnim poenima. Biljka postaje žedna ispod praga, a
+# prestaje da bude žedna tek kad se vlažnost podigne prag + ovoliko. Bez toga
+# vlažnost koja šeta oko praga (29.8, 30.1, 29.9...) menja stanje pri skoro
+# svakom očitavanju: svaka promena je nova notifikacija, a pumpi se niz od tri
+# žedna očitavanja stalno prekida, pa ne zalije.
+SOIL_HYSTERESIS = 3
+
 # Koristi se dok u bazi nema nijednog profila.
 DEFAULT_PROFILE = {
     "name": "Opšte sobno bilje",
@@ -91,10 +98,22 @@ def fetch_active_profile(conn):
     return dict(row) if row else dict(DEFAULT_PROFILE)
 
 
-def evaluate_state(readings, profile=None, now=None):
+def fetch_last_state(conn):
+    """Poslednje zabeleženo stanje iz plant_state_log, ili None ako ga nema."""
+    cur = conn.cursor()
+    cur.execute("SELECT state FROM plant_state_log ORDER BY recorded_at DESC LIMIT 1")
+    row = cur.fetchone()
+    cur.close()
+    return row[0] if row else None
+
+
+def evaluate_state(readings, profile=None, now=None, prev_state=None):
     """
     Osnovno stanje je happy, ili night ako je noć. Pravila se primenjuju redom,
     pa poslednje koje se poklopi pobeđuje: žeđ nadjačava sve.
+
+    prev_state je poslednje zabeleženo stanje. Ako je biljka već žedna, granica
+    za izlazak iz žeđi je viša za SOIL_HYSTERESIS.
 
     Mrak se noću ne prijavljuje jer je očekivan, ali žeđ i vrućina se prijavljuju
     i tada, samo bez notifikacije za samo stanje spavanja.
@@ -124,7 +143,11 @@ def evaluate_state(readings, profile=None, now=None):
         state = "angry"
         reason = f"Nivo CO2 previsok ({co2['value']} ppm). Provetri prostoriju."
 
-    if soil and soil["value"] < p["soil_thirsty"]:
+    thirsty_below = p["soil_thirsty"]
+    if prev_state == "thirsty":
+        thirsty_below += SOIL_HYSTERESIS
+
+    if soil and soil["value"] < thirsty_below:
         state = "thirsty"
         reason = f"Vlažnost tla preniska ({soil['value']}%). Biljci je potrebna voda."
 
