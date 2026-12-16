@@ -47,7 +47,7 @@ DEVICES = [
 ]
 
 # Vrednosti po stanju. Pragovi (vidi plant.py):
-#   tlo < 30 -> žedna, temp > 30 -> ljuta, svetlost < 500 -> pospana.
+#   tlo < 45 -> žedna (podrazumevani profil), temp > 30 -> ljuta, svetlost < 500 -> pospana.
 SCENARIOS = {
     "happy":   {"soil_humidity": 55, "temperature_humidity": 22, "light": 800},
     "thirsty": {"soil_humidity": 18, "temperature_humidity": 22, "light": 800},

@@ -33,11 +33,15 @@ NIGHT_ALERT_STATES = {"thirsty", "angry"}
 SOIL_HYSTERESIS = 3
 
 # Koristi se dok u bazi nema nijednog profila.
+#
+# Procenti vlažnosti su na skali vazduh (0%) do čaše vode (100%), ne na skali
+# stvarne vode u zemlji. Na ovom senzoru je zemlja suva već na 40 do 45%, a
+# posle zalivanja je 70 do 80%, pa su pragovi postavljeni po tome.
 DEFAULT_PROFILE = {
     "name": "Opšte sobno bilje",
-    "soil_thirsty": 30,
-    "soil_ideal_lo": 40,
-    "soil_ideal_hi": 70,
+    "soil_thirsty": 45,
+    "soil_ideal_lo": 50,
+    "soil_ideal_hi": 80,
     "light_min": 500,
     "light_ideal": 1000,
     "temp_min": 18,

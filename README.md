@@ -36,7 +36,7 @@ plant outranks an angry one, an angry one outranks a sleepy one.
 
 | State | Condition | Message |
 |---|---|---|
-| **Žedna** (thirsty) | soil humidity < 30% | needs water |
+| **Žedna** (thirsty) | soil humidity < 45% (profile `soil_thirsty`) | needs water |
 | **Ljuta** (angry) | temperature > 30 °C, or CO₂ > 1000 ppm | move away from heat / ventilate |
 | **Pospana** (sleepy) | light < 500 lux | move somewhere brighter |
 | **Srećna** (happy) | everything within range | all good |

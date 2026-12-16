@@ -70,7 +70,7 @@ const bool PUMP_ACTIVE_LOW = true;
 // Prag zedji stize sa servera uz stanje, iz aktivnog profila biljke, i cuva se
 // za slucaj da server prestane da odgovara. Vrednost ispod vazi samo do prvog
 // uspesnog odgovora.
-float soilThirstyPct = 30.0;
+float soilThirstyPct = 45.0;
 
 const unsigned long PUMP_BURST_MS    = 5000;
 const unsigned long PUMP_COOLDOWN_MS = 30UL * 60UL * 1000UL;
