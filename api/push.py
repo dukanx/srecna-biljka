@@ -13,6 +13,26 @@ VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY")
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY")
 VAPID_CLAIM_EMAIL = os.getenv("VAPID_CLAIM_EMAIL", "mailto:admin@example.com")
 
+# pywebpush traži da "sub" počinje sa mailto: ili https://. Bez toga svako
+# slanje baca VapidException, pa nijedna notifikacija ne ode. Gola adresa iz
+# .env se zato dopunjuje ovde, umesto da tiho obori push.
+if VAPID_CLAIM_EMAIL and not VAPID_CLAIM_EMAIL.startswith(("mailto:", "https://")):
+    VAPID_CLAIM_EMAIL = "mailto:" + VAPID_CLAIM_EMAIL
+
+# Koliko sekundi push servis (Apple, Google, Mozilla) čuva poruku ako telefon
+# trenutno nije dostupan: zaključan i u štednji, bez mreže, u avionskom režimu.
+# pywebpush podrazumeva 0, a 0 znači "isporuči odmah ili baci". Zaključan
+# iPhone tako gubi većinu notifikacija. Šest sati pokriva noć i duži prekid.
+PUSH_TTL = int(os.getenv("PUSH_TTL", str(6 * 60 * 60)))
+
+# Stanja zbog kojih treba nešto uraditi idu sa visokom hitnošću, da ih telefon
+# u štednji baterije ne odloži. Ostala idu normalno.
+URGENT_STATES = {"thirsty", "angry"}
+
+# Bez ovoga zahtev ka push servisu može da visi neograničeno, a čeka ga upis
+# očitavanja sa uređaja.
+PUSH_TIMEOUT_S = 10
+
 
 def is_configured():
     """True ako su VAPID ključevi postavljeni (inače push tiho preskačemo)."""
@@ -66,6 +86,7 @@ def send_to_all(conn, payload):
         return 0
 
     data = json.dumps(payload)
+    urgency = "high" if payload.get("state") in URGENT_STATES else "normal"
     sent = 0
 
     for sub_id, endpoint, p256dh, auth in get_subscriptions(conn):
@@ -79,6 +100,9 @@ def send_to_all(conn, payload):
                 data=data,
                 vapid_private_key=VAPID_PRIVATE_KEY,
                 vapid_claims={"sub": VAPID_CLAIM_EMAIL},
+                ttl=PUSH_TTL,
+                headers={"Urgency": urgency},
+                timeout=PUSH_TIMEOUT_S,
             )
             sent += 1
         except WebPushException as e:
@@ -87,6 +111,12 @@ def send_to_all(conn, payload):
             if status in (404, 410):
                 _delete_by_id(conn, sub_id)
             else:
-                print(f"[push] Greška za {endpoint[:40]}...: {e}")
+                # Status i telo odgovora kažu zašto je servis odbio, npr. Apple
+                # vraća 403 sa razlogom BadJwtToken kad mu se ne dopadne VAPID.
+                body = getattr(e.response, "text", "")
+                print(f"[push] {status} za {endpoint[:40]}...: {body[:200] or e}")
+        except Exception as e:
+            # Jedna loša pretplata ili mrežna greška ne sme da preskoči ostale.
+            print(f"[push] Greška za {endpoint[:40]}...: {e!r}")
 
     return sent

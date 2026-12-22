@@ -110,7 +110,7 @@ def init_db():
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
             [
                 ("Anturijum (flamingo lily)", 35, 40, 70,  400, 1200, 18, 28, True),
-                ("Opšte sobno bilje",         30, 40, 70,  500, 1000, 18, 30, False),
+                ("Opšte sobno bilje",         45, 50, 80,  500, 1000, 18, 30, False),
                 ("Kaktus i sukulente",        15, 15, 40, 1500, 5000, 10, 35, False),
                 ("Paprat i vlagoljubive",     45, 55, 85,  300,  800, 16, 26, False),
             ]

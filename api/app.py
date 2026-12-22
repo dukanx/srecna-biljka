@@ -7,8 +7,8 @@ import psycopg2.extras
 
 from db import get_connection, init_db  # db importuje dotenv -> .env učitan pre push modula
 import push
-from plant import (fetch_latest_readings, fetch_active_profile, evaluate_state,
-                   should_notify, STATE_LABEL)
+from plant import (fetch_latest_readings, fetch_active_profile, fetch_last_state,
+                   evaluate_state, should_notify, STATE_LABEL)
 
 app = Flask(__name__)
 
@@ -213,17 +213,14 @@ def _check_state_change_and_notify(conn):
     if not readings:
         return
 
-    state, reason = evaluate_state(readings, fetch_active_profile(conn))
-
-    cur = conn.cursor()
-    cur.execute("SELECT state FROM plant_state_log ORDER BY recorded_at DESC LIMIT 1")
-    row = cur.fetchone()
-    last_state = row[0] if row else None
+    last_state = fetch_last_state(conn)
+    state, reason = evaluate_state(readings, fetch_active_profile(conn),
+                                   prev_state=last_state)
 
     if state == last_state:
-        cur.close()
         return
 
+    cur = conn.cursor()
     cur.execute(
         "INSERT INTO plant_state_log (state, reason) VALUES (%s, %s)",
         (state, reason)
@@ -250,9 +247,12 @@ def get_plant_state():
     conn = get_connection()
     readings = fetch_latest_readings(conn)
     profile = fetch_active_profile(conn)
+    last_state = fetch_last_state(conn)
     conn.close()
 
-    state, reason = evaluate_state(readings, profile)
+    # Isto pravilo kao pri upisu, da uređaj, dashboard i notifikacije vide
+    # isto stanje i u pojasu histereze.
+    state, reason = evaluate_state(readings, profile, prev_state=last_state)
 
     return jsonify({
         "state": state,
