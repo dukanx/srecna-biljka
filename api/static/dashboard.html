@@ -30,6 +30,11 @@
       </div>
     </header>
 
+    <!-- Na kompu levo stoje uređaj, profil i zalivanje, a desno istorija. Na
+         telefonu je sve u jednoj koloni, istim redom. -->
+    <div class="layout">
+    <aside class="side">
+
     <!-- Ekran uređaja: isto lice koje stoji na OLED-u -->
     <section class="card device" id="state-card" data-state="happy">
       <svg class="leaf-deco" width="190" height="190" viewBox="0 0 100 100" fill="none"
@@ -90,18 +95,26 @@
       </div>
     </section>
 
-    <!-- Očitavanja -->
+    <!-- Ručno zalivanje: dugme beleži trenutak kad je biljka zalivena. -->
     <h2 class="sec-title">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)"
-           stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-        <path d="M12 21v-7"></path>
-        <path d="M12 14C6 14 3 11 3 5c6 0 9 3 9 9Z" fill="var(--leaf)" fill-opacity=".25"></path>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="var(--leaf)" aria-hidden="true">
+        <path d="M12 2.5c4.2 4.7 6.5 8.2 6.5 11.3A6.5 6.5 0 0 1 5.5 13.8C5.5 10.7 7.8 7.2 12 2.5Z"></path>
       </svg>
-      Poslednja očitavanja
+      Zalivanje
     </h2>
-    <section class="card list" id="readings-grid"></section>
+    <section class="card water">
+      <div class="water-head">
+        <div class="water-last" id="water-last"><span class="note">Još nije zabeleženo.</span></div>
+        <button type="button" class="water-btn" id="water-btn">Zalio sam</button>
+      </div>
+      <p class="water-undo" id="water-undo" hidden>
+        Zabeleženo. <button type="button" id="water-undo-btn">Poništi</button>
+      </p>
+      <ol class="pump-log" id="water-log"></ol>
+    </section>
 
-    <!-- Zalivanje -->
+    <!-- Zalivanje pumpom: isključeno dok pumpa ne stigne. Kad se vrati, skini
+         komentar ovde i pozive loadPumpDevice()/loadPump() u app.js.
     <div id="pump-section" hidden>
       <h2 class="sec-title">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="var(--leaf)" aria-hidden="true">
@@ -109,12 +122,21 @@
         </svg>
         Zalivanje
       </h2>
-      <section class="card list">
+      <section class="card pump">
         <div class="pump-last" id="pump-last"></div>
         <ol class="pump-log" id="pump-log"></ol>
+        <p class="pump-how">
+          Uređaj pušta pumpu na 5 sekundi kad je biljka žedna tri merenja zaredom.
+          Između dva zalivanja čeka bar pola sata i ne zaliva više od tri puta za 24 sata.
+        </p>
       </section>
     </div>
 
+    -->
+
+    </aside>
+
+    <main class="main">
     <!-- Istorija -->
     <div class="sec-head">
       <h2 class="sec-title">
@@ -125,18 +147,17 @@
         </svg>
         Istorija
       </h2>
-      <div class="select-wrap pill">
-        <select id="hours-select" aria-label="Vremenski opseg">
-          <option value="1">1h</option>
-          <option value="6">6h</option>
-          <option value="24" selected>24h</option>
-          <option value="168">7 dana</option>
-        </select>
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--txt2)"
-             stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg>
+      <div class="range" id="range" role="radiogroup" aria-label="Vremenski opseg">
+        <button type="button" role="radio" data-hours="1">1 h</button>
+        <button type="button" role="radio" data-hours="6">6 h</button>
+        <button type="button" role="radio" data-hours="24" aria-checked="true">24 h</button>
+        <button type="button" role="radio" data-hours="168">7 dana</button>
       </div>
     </div>
-    <section class="card list" id="charts"></section>
+    <section class="charts" id="charts"></section>
+
+    </main>
+    </div>
 
     <div class="tail"></div>
 

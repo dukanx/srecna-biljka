@@ -298,6 +298,55 @@ def get_plant_history():
     return jsonify(history), 200
 
 
+# ── Ručno zalivanje ─────────────────────────────────────────────
+# Dugme "Zalio sam" na dashboardu. Vreme upisuje server, ne pregledač, da
+# pogrešan sat na telefonu ne pomeri zapis.
+def _watering_json(row):
+    return {"id": row["id"],
+            "watered_at": row["watered_at"].replace(tzinfo=timezone.utc).isoformat()}
+
+
+@app.route("/api/waterings", methods=["GET"])
+def get_waterings():
+    limit = max(1, min(request.args.get("limit", 20, type=int), 100))
+    conn = get_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cur.execute("SELECT id, watered_at FROM waterings ORDER BY watered_at DESC LIMIT %s", (limit,))
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return jsonify({"waterings": [_watering_json(r) for r in rows]}), 200
+
+
+@app.route("/api/waterings", methods=["POST"])
+@require_api_key
+def create_watering():
+    conn = get_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cur.execute("INSERT INTO waterings DEFAULT VALUES RETURNING id, watered_at")
+    row = cur.fetchone()
+    conn.commit()
+    cur.close()
+    conn.close()
+    return jsonify(_watering_json(row)), 201
+
+
+# Za slučajan dodir: dashboard nudi poništavanje odmah posle upisa.
+@app.route("/api/waterings/<int:watering_id>", methods=["DELETE"])
+@require_api_key
+def delete_watering(watering_id):
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM waterings WHERE id = %s RETURNING id", (watering_id,))
+    deleted = cur.fetchone()
+    conn.commit()
+    cur.close()
+    conn.close()
+    if deleted is None:
+        return jsonify({"error": f"Zalivanje sa ID={watering_id} nije pronađeno"}), 404
+    return jsonify({"msg": "Zalivanje obrisano"}), 200
+
+
 # ── Profili biljke ──────────────────────────────────────────────
 @app.route("/api/profiles", methods=["GET"])
 def get_profiles():

@@ -65,11 +65,6 @@ function setStatus(msg, level) {
   dot.className = "status-dot" + (level ? " " + level : "");
 }
 
-function fmtTime(iso) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleTimeString("sr-RS", { hour: "2-digit", minute: "2-digit" });
-}
-
 function sensorMeta(type) {
   const base = SENSORS[type] || { label: type, unit: "", domain: [0, 1], zones: [[0, 1, "good"]], ideal: "" };
   const fromProfile = zonesFor(type, activeProfile);
@@ -358,67 +353,76 @@ async function loadState() {
   activeProfile = data.profile || activeProfile;
   lastReadings = data.readings || null;
   renderFace(data.state);
-  renderReadings(data.readings);
-}
-
-function renderReadings(readings) {
-  const list = document.getElementById("readings-grid");
-  const types = Object.keys(readings || {}).filter((t) => SENSORS[t] && !SENSORS[t].event);
-
-  if (types.length === 0) {
-    list.innerHTML = '<p class="empty">Još nema očitavanja.</p>';
-    return;
-  }
-
-  list.innerHTML = types.map((type) => {
-    const cfg = sensorMeta(type);
-    const r = readings[type];
-    const val = Math.round(r.value * 10) / 10;
-    const level = levelFor(cfg, r.value);
-    const [min, max] = cfg.domain;
-    const span = max - min || 1;
-
-    // Traka pokazuje samo idealni pojas i marker, kako je u dizajnu.
-    const good = (cfg.zones || []).find((z) => z[2] === "good") || [min, max];
-    const bandLeft = clamp((good[0] - min) / span, 0, 1) * 100;
-    const bandWidth = clamp((good[1] - good[0]) / span, 0, 1) * 100;
-    const mark = clamp((r.value - min) / span, 0, 1) * 100;
-
-    return `
-      <div class="reading" data-level="${level}">
-        <div class="reading-top">
-          <span class="reading-name"><span class="dot"></span>${cfg.label}</span>
-          <span class="reading-value">${val}<span class="unit">${cfg.unit}</span></span>
-        </div>
-        <div class="gauge">
-          <div class="gauge-track"></div>
-          <div class="gauge-band" style="left:${bandLeft}%;width:${bandWidth}%"></div>
-          <div class="gauge-mark" style="left:${mark}%"></div>
-        </div>
-        <div class="reading-foot">
-          <span>${cfg.ideal}</span>
-          <span>${fmtAgo(r.recorded_at)}</span>
-        </div>
-      </div>`;
-  }).join("");
 }
 
 // ── Istorija / grafikoni ───────────────────────────────────────
 // Crta se ručno u SVG-u, bez biblioteke: viewBox je 0 0 100 40 uz
 // preserveAspectRatio=none, pa se sve računa u procentima i rasteže na širinu.
+// X osa je vreme, ne redni broj merenja: izabrani opseg ide od leve do desne
+// ivice, pa rupa u podacima (uređaj ugašen, nema WiFi-ja) ostaje vidljiva
+// kao prekid linije umesto da se susedna merenja spoje preko nje.
+
+const CHART_ORDER = ["soil_humidity", "light", "temperature_humidity", "co2"];
+
+// Datumi i dani u nedelji na latinici; "sr-RS" bi dao ćirilicu.
+const LOCALE = "sr-Latn-RS";
+
+// Uređaj šalje na 13 minuta. Veći razmak od ovoga znači da merenja nije bilo.
+const GAP_MS = 40 * 60 * 1000;
+
+let chartHours = 24;
 
 function niceNum(v) {
   const a = Math.abs(v);
   if (a >= 100) return String(Math.round(v));
-  if (a >= 10) return String(Math.round(v * 10) / 10);
   return String(Math.round(v * 10) / 10);
 }
 
-function buildChart(type, points) {
+// Korak oznaka na X osi zavisi od opsega. Za 7 dana oznake su dani, na ponoć.
+function tickPlan(hours) {
+  const H = 3600 * 1000;
+  if (hours <= 1)  return { step: 15 * 60 * 1000, fmt: "time" };
+  if (hours <= 6)  return { step: H,      fmt: "time" };
+  if (hours <= 24) return { step: 6 * H,  fmt: "time" };
+  return { step: 24 * H, fmt: "day" };
+}
+
+// Okrugli trenuci (pune četvrti sata, pune sate, ponoć) po lokalnom vremenu.
+// Dani se broje kroz setDate, da prelaz na letnje vreme ne pomeri ponoć.
+function tickTimes(t0, t1, step) {
+  const out = [];
+  if (step >= 24 * 3600 * 1000) {
+    const d = new Date(t0);
+    d.setHours(0, 0, 0, 0);
+    while (d.getTime() <= t1) {
+      if (d.getTime() >= t0) out.push(d.getTime());
+      d.setDate(d.getDate() + 1);
+    }
+    return out;
+  }
+  const first = Math.ceil(t0 / step) * step;
+  for (let t = first; t <= t1; t += step) out.push(t);
+  return out;
+}
+
+function fmtTick(t, kind) {
+  const d = new Date(t);
+  if (kind === "day") {
+    const wd = d.toLocaleDateString(LOCALE, { weekday: "short" }).replace(".", "");
+    return `${wd} ${d.getDate()}.`;
+  }
+  return d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+}
+
+function buildChart(type, points, hours) {
   const cfg = sensorMeta(type);
   const values = points.map((p) => p.value);
   const n = values.length;
   if (n === 0) return "";
+
+  const times = points.map((p) => new Date(p.recorded_at).getTime());
+  const t1 = Date.now();
+  const t0 = t1 - hours * 3600 * 1000;
 
   const dataMin = Math.min(...values);
   const dataMax = Math.max(...values);
@@ -433,64 +437,101 @@ function buildChart(type, points) {
   hi += pad;
 
   const y = (v) => 40 - ((v - lo) / (hi - lo)) * 40;
-  const x = (i) => (n === 1 ? 0 : (i / (n - 1)) * 100);
+  const x = (t) => clamp(((t - t0) / (t1 - t0)) * 100, 0, 100);
 
   const bandTop = clamp(y(good[1]), 0, 40);
   const bandBottom = clamp(y(good[0]), 0, 40);
 
-  const pts = values.map((v, i) => `${x(i).toFixed(2)},${y(v).toFixed(2)}`);
-  const d = "M" + pts.join(" L");
-  const area = d + ` L${x(n - 1).toFixed(2)},40 L${x(0).toFixed(2)},40 Z`;
+  // Linija se deli na delove gde god je razmak između merenja veći od GAP_MS.
+  const segments = [];
+  let seg = [];
+  for (let i = 0; i < n; i++) {
+    if (i > 0 && times[i] - times[i - 1] > GAP_MS) { segments.push(seg); seg = []; }
+    seg.push(`${x(times[i]).toFixed(2)},${y(values[i]).toFixed(2)}`);
+  }
+  segments.push(seg);
 
-  const tickAt = [0, 100 / 3, 200 / 3, 100];
-  const ticks = tickAt.map((t) =>
-    `<line x1="${t.toFixed(2)}" y1="0" x2="${t.toFixed(2)}" y2="40" stroke="var(--grid)" stroke-width="1" vector-effect="non-scaling-stroke"></line>`
-  ).join("");
+  const line = segments.map((s) => "M" + s.join(" L")).join(" ");
+  const area = segments.filter((s) => s.length > 1).map((s) => {
+    const first = s[0].split(",")[0], last = s[s.length - 1].split(",")[0];
+    return "M" + s.join(" L") + ` L${last},40 L${first},40 Z`;
+  }).join(" ");
 
-  const labels = tickAt.map((t) => {
-    const i = Math.min(n - 1, Math.round((t / 100) * (n - 1)));
-    return `<span>${fmtTime(points[i].recorded_at)}</span>`;
+  const plan = tickPlan(hours);
+  const ticks = tickTimes(t0, t1, plan.step);
+  const grid = ticks.map((t) => {
+    const tx = x(t).toFixed(2);
+    return `<line x1="${tx}" y1="0" x2="${tx}" y2="40" stroke="var(--grid)" stroke-width="1" vector-effect="non-scaling-stroke"></line>`;
   }).join("");
 
+  // Oznaka stoji tačno ispod svoje linije; uz ivice se poravnava ka unutra.
+  const labels = ticks.map((t, i) => {
+    const pos = x(t);
+    const edge = pos < 6 ? " at-start" : pos > 94 ? " at-end" : "";
+    const odd = plan.fmt === "day" && i % 2 ? " odd" : "";
+    return `<span class="xl${edge}${odd}" style="left:${pos.toFixed(2)}%">${fmtTick(t, plan.fmt)}</span>`;
+  }).join("");
+
+  const lastX = x(times[n - 1]).toFixed(2);
+  const lastY = y(now).toFixed(2);
+
   return `
-    <div class="chart" data-level="${levelFor(cfg, now)}">
-      <div class="chart-top">
+    <article class="chart" data-level="${levelFor(cfg, now)}" data-type="${type}">
+      <header class="chart-top">
         <span class="chart-name"><span class="dot"></span>${cfg.label}</span>
         <span class="chart-now">${niceNum(now)}<span class="unit">${cfg.unit}</span></span>
-      </div>
-      <div class="chart-stats">
-        <span>${cfg.ideal}</span>
-        <span>min ${niceNum(dataMin)} · max ${niceNum(dataMax)} · ⌀ ${niceNum(avg)}</span>
+      </header>
+      <div class="chart-meta">
+        <span class="chart-ideal">${cfg.ideal}</span>
+        <span class="chart-age">${fmtAgo(points[n - 1].recorded_at)}</span>
       </div>
       <div class="chart-body">
         <div class="chart-axis">
           <span>${niceNum(hi)}</span><span>${niceNum((hi + lo) / 2)}</span><span>${niceNum(lo)}</span>
         </div>
-        <svg class="chart-plot" viewBox="0 0 100 40" preserveAspectRatio="none">
-          <rect x="0" y="${bandTop.toFixed(2)}" width="100" height="${(bandBottom - bandTop).toFixed(2)}" fill="var(--tone)" opacity="0.1"></rect>
-          <line x1="0" y1="${bandTop.toFixed(2)}" x2="100" y2="${bandTop.toFixed(2)}" stroke="var(--tone)" stroke-width="1" stroke-dasharray="3 3" opacity=".45" vector-effect="non-scaling-stroke"></line>
-          <line x1="0" y1="${bandBottom.toFixed(2)}" x2="100" y2="${bandBottom.toFixed(2)}" stroke="var(--tone)" stroke-width="1" stroke-dasharray="3 3" opacity=".45" vector-effect="non-scaling-stroke"></line>
-          ${ticks}
-          <path d="${area}" fill="var(--tone)" opacity=".13"></path>
-          <path d="${d}" fill="none" stroke="var(--tone)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
-        </svg>
+        <div class="chart-plotwrap">
+          <svg class="chart-plot" viewBox="0 0 100 40" preserveAspectRatio="none">
+            <rect x="0" y="${bandTop.toFixed(2)}" width="100" height="${(bandBottom - bandTop).toFixed(2)}" fill="var(--tone)" opacity="0.1"></rect>
+            <line x1="0" y1="${bandTop.toFixed(2)}" x2="100" y2="${bandTop.toFixed(2)}" stroke="var(--tone)" stroke-width="1" stroke-dasharray="3 3" opacity=".45" vector-effect="non-scaling-stroke"></line>
+            <line x1="0" y1="${bandBottom.toFixed(2)}" x2="100" y2="${bandBottom.toFixed(2)}" stroke="var(--tone)" stroke-width="1" stroke-dasharray="3 3" opacity=".45" vector-effect="non-scaling-stroke"></line>
+            ${grid}
+            <path d="${area}" fill="var(--tone)" opacity=".13"></path>
+            <path d="${line}" fill="none" stroke="var(--tone)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
+          </svg>
+          <span class="chart-pin" style="left:${lastX}%;top:${(lastY / 40 * 100).toFixed(2)}%"></span>
+        </div>
       </div>
       <div class="chart-xlabels">${labels}</div>
-    </div>`;
+      <dl class="chart-stats">
+        <div><dt>najniže</dt><dd>${niceNum(dataMin)}</dd></div>
+        <div><dt>najviše</dt><dd>${niceNum(dataMax)}</dd></div>
+        <div><dt>prosek</dt><dd>${niceNum(avg)}</dd></div>
+      </dl>
+    </article>`;
 }
 
 async function loadHistory() {
-  const hours = document.getElementById("hours-select").value;
+  const hours = chartHours;
   const history = await (await fetch(`/api/plant/history?hours=${hours}`)).json();
   const container = document.getElementById("charts");
 
-  const types = Object.keys(history).filter((t) => SENSORS[t] && !SENSORS[t].event);
+  const types = Object.keys(history)
+    .filter((t) => SENSORS[t] && !SENSORS[t].event)
+    .sort((a, b) => CHART_ORDER.indexOf(a) - CHART_ORDER.indexOf(b));
   if (types.length === 0) {
     container.innerHTML = '<p class="empty">Nema podataka za izabrani period.</p>';
     return;
   }
 
-  container.innerHTML = types.map((t) => buildChart(t, history[t])).join("");
+  container.innerHTML = types.map((t) => buildChart(t, history[t], hours)).join("");
+}
+
+function setRange(hours) {
+  chartHours = hours;
+  document.querySelectorAll("#range button").forEach((b) => {
+    b.setAttribute("aria-checked", String(Number(b.dataset.hours) === hours));
+  });
+  loadHistory().catch((e) => console.error(e));
 }
 
 // ── Profil biljke ──────────────────────────────────────────────
@@ -697,7 +738,91 @@ async function submitProfile(event) {
   }
 }
 
-// ── Zalivanje ──────────────────────────────────────────────────
+// ── Ručno zalivanje ────────────────────────────────────────────
+// Dok pumpe nema, zalivanje beleži dugme "Zalio sam". Upis traži API ključ,
+// isto kao izmena profila, a poslednji upis se može poništiti par minuta.
+const UNDO_MS = 2 * 60 * 1000;
+let undoId = null;
+let undoTimer = null;
+
+function renderWaterings(list) {
+  const lastEl = document.getElementById("water-last");
+  const logEl = document.getElementById("water-log");
+  if (!list.length) {
+    lastEl.innerHTML = '<span class="note">Još nije zabeleženo.</span>';
+    logEl.innerHTML = "";
+    return;
+  }
+
+  const last = new Date(list[0].watered_at);
+  lastEl.innerHTML =
+    `<span class="pump-kicker">Poslednji put zaliveno</span>` +
+    `<span class="big">${fmtDay(last)} u ${fmtClock(last)}</span>` +
+    `<span class="note">${fmtAgo(list[0].watered_at)}</span>`;
+
+  // Ranija zalivanja po danima, bez poslednjeg koji već stoji gore.
+  const days = [];
+  for (const w of list.slice(1)) {
+    const d = new Date(w.watered_at);
+    const key = dayKey(d);
+    let day = days.find((x) => x.key === key);
+    if (!day) { day = { key, date: d, times: [] }; days.push(day); }
+    day.times.unshift(fmtClock(d));
+  }
+  logEl.innerHTML = days.slice(0, 5).map((day) =>
+    `<li><span class="when">${fmtDay(day.date)}</span>` +
+    `<span class="times">${day.times.join(", ")}</span></li>`
+  ).join("");
+}
+
+async function loadWaterings() {
+  const { waterings } = await (await fetch("/api/waterings?limit=20")).json();
+  renderWaterings(waterings || []);
+}
+
+function showUndo(id) {
+  undoId = id;
+  document.getElementById("water-undo").hidden = id === null;
+  clearTimeout(undoTimer);
+  if (id !== null) undoTimer = setTimeout(() => showUndo(null), UNDO_MS);
+}
+
+async function recordWatering() {
+  const key = apiKey();
+  if (!key) return;
+  const btn = document.getElementById("water-btn");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/waterings", { method: "POST", headers: { "X-API-Key": key } });
+    if (res.status === 401) {
+      localStorage.removeItem("apiKey");
+      setStatus("Pogrešan API ključ, zalivanje nije zabeleženo.", "err");
+      return;
+    }
+    if (!res.ok) { setStatus("Zalivanje nije zabeleženo.", "err"); return; }
+    localStorage.setItem("apiKey", key);
+    const row = await res.json();
+    showUndo(row.id);
+    await loadWaterings();
+  } catch (e) {
+    setStatus("Server nije dostupan, zalivanje nije zabeleženo.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function undoWatering() {
+  if (undoId === null) return;
+  const key = apiKey();
+  if (!key) return;
+  const res = await fetch(`/api/waterings/${undoId}`, { method: "DELETE", headers: { "X-API-Key": key } });
+  if (!res.ok) { setStatus("Zalivanje nije poništeno.", "err"); return; }
+  showUndo(null);
+  setStatus("Zalivanje poništeno.", "ok");
+  await loadWaterings();
+}
+
+// ── Zalivanje pumpom (isključeno dok pumpa ne stigne) ──────────
 let pumpDeviceId = null;
 
 function fmtAgo(iso) {
@@ -712,10 +837,23 @@ function fmtAgo(iso) {
   return d === 1 ? "juče" : `pre ${d} dana`;
 }
 
-function fmtDateTime(iso) {
-  const d = new Date(iso);
-  return d.toLocaleDateString("sr-RS", { day: "2-digit", month: "2-digit" }) +
-         " " + d.toLocaleTimeString("sr-RS", { hour: "2-digit", minute: "2-digit" });
+function dayKey(d) {
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+// "danas", "juče", pa "pon 21. dec" za starije dane.
+function fmtDay(d) {
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (dayKey(d) === dayKey(today)) return "danas";
+  if (dayKey(d) === dayKey(yesterday)) return "juče";
+  const wd = d.toLocaleDateString(LOCALE, { weekday: "short" }).replace(".", "");
+  const mon = d.toLocaleDateString(LOCALE, { month: "short" }).replace(".", "");
+  return `${wd} ${d.getDate()}. ${mon}`;
+}
+
+function fmtClock(d) {
+  return d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
 }
 
 async function loadPumpDevice() {
@@ -737,14 +875,27 @@ async function loadPump() {
 
   section.hidden = false;
   const last = readings[0];
+  const lastDate = new Date(last.recorded_at);
 
+  // Trajanje je uvek isto (uređaj šalje fiksnih 5 s), pa se piše jednom.
   document.getElementById("pump-last").innerHTML =
-    `<span class="big">${fmtAgo(last.recorded_at)}</span>` +
-    `<span class="note">poslednje zalivanje, ${last.value} ${last.unit}</span>`;
+    `<span class="pump-kicker">Poslednje zalivanje</span>` +
+    `<span class="big">${fmtDay(lastDate)} u ${fmtClock(lastDate)}</span>` +
+    `<span class="note">${fmtAgo(last.recorded_at)}, pumpa puštena na ${last.value} ${last.unit}</span>`;
 
-  document.getElementById("pump-log").innerHTML = readings.slice(0, 8).map((r) =>
-    `<li><span class="when">${fmtDateTime(r.recorded_at)}</span>` +
-    `<span class="dur">${r.value} ${r.unit}</span></li>`
+  // Ranija zalivanja po danima, novija gore; u danu po redu kako su se desila.
+  const days = [];
+  for (const r of readings.slice(0, 20)) {
+    const d = new Date(r.recorded_at);
+    const key = dayKey(d);
+    let day = days.find((x) => x.key === key);
+    if (!day) { day = { key, date: d, times: [] }; days.push(day); }
+    day.times.unshift(fmtClock(d));
+  }
+
+  document.getElementById("pump-log").innerHTML = days.slice(0, 6).map((day) =>
+    `<li><span class="when">${fmtDay(day.date)}</span>` +
+    `<span class="times">${day.times.join(", ")}</span></li>`
   ).join("");
 }
 
@@ -825,8 +976,9 @@ function stopPolling() {
 
 async function refresh() {
   try {
-    await Promise.all([loadState(), loadHistory(), loadPump()]);
-    setStatus(`Ažurirano u ${new Date().toLocaleTimeString("sr-RS")}`, "ok");
+    // loadPump() se vraća u listu kad pumpa stigne (vidi komentar u dashboard.html).
+    await Promise.all([loadState(), loadHistory(), loadWaterings()]);
+    setStatus(`Ažurirano u ${new Date().toLocaleTimeString(LOCALE)}`, "ok");
   } catch (e) {
     setStatus("Greška pri učitavanju — pokušavam ponovo…", "err");
     console.error(e);
@@ -853,7 +1005,8 @@ async function init() {
 
   document.getElementById("notif-btn").innerHTML = icon("bell-off");
   document.getElementById("notif-btn").addEventListener("click", toggleNotifications);
-  document.getElementById("hours-select").addEventListener("change", loadHistory);
+  document.querySelectorAll("#range button").forEach((b) =>
+    b.addEventListener("click", () => setRange(Number(b.dataset.hours))));
 
   document.getElementById("profile-select")
     .addEventListener("change", (e) => changeProfile(e.target.value));
@@ -863,9 +1016,12 @@ async function init() {
     .addEventListener("click", () => document.getElementById("profile-dialog").close());
   document.getElementById("profile-form").addEventListener("submit", submitProfile);
 
+  document.getElementById("water-btn").addEventListener("click", recordWatering);
+  document.getElementById("water-undo-btn").addEventListener("click", undoWatering);
+
   registerServiceWorker();
 
-  await loadPumpDevice();
+  // await loadPumpDevice();  // pumpa je isključena dok ne stigne
   await loadProfiles();
   await refresh();
   startPolling();

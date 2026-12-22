@@ -91,6 +91,8 @@ the top of `sketch/sketch.ino`.
 | `POST` | `/api/profiles` | create a profile from measured values |
 | `PUT` | `/api/profiles/<id>` | change a profile's thresholds |
 | `PUT` | `/api/profiles/active` | switch the active profile |
+| `GET/POST` | `/api/waterings` | manual waterings ("Zalio sam" button) |
+| `DELETE` | `/api/waterings/<id>` | undo a manual watering |
 | `GET` | `/api/vapid-public-key` | public key for push subscription |
 | `POST` | `/api/push/subscribe`, `/unsubscribe`, `/test` | push subscription management |
 | `GET` | `/healthz` | liveness probe, never touches the database |
