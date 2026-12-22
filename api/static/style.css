@@ -337,7 +337,53 @@ svg { display: block; }
 }
 .range button:focus-visible { outline: 2px solid var(--st); outline-offset: 1px; }
 
-/* ── Zalivanje ──────────────────────────────────────── */
+/* ── Ručno zalivanje ─────────────────────────────────── */
+.water { overflow: hidden; }
+.water-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 16px 14px;
+}
+.water-last { display: flex; flex-direction: column; min-width: 0; }
+.water-last .big { font-size: 22px; font-weight: 650; letter-spacing: -.4px; margin-top: 2px; }
+.water-last .note { font-size: 13px; color: var(--txt2); margin-top: 3px; }
+
+.water-btn {
+  flex: none;
+  border: none;
+  border-radius: 12px;
+  padding: 11px 16px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--leaf);
+  color: var(--bg);
+  cursor: pointer;
+  transition: transform .15s, opacity .15s;
+}
+.water-btn:active { transform: scale(.97); }
+.water-btn:disabled { opacity: .5; cursor: default; }
+.water-btn:focus-visible { outline: 2px solid var(--st); outline-offset: 2px; }
+
+.water-undo {
+  padding: 0 16px 12px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.water-undo button {
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--leaf);
+  font-weight: 600;
+  padding: 4px 2px;
+  cursor: pointer;
+}
+
+/* ── Zalivanje pumpom ───────────────────────────────── */
 .pump { overflow: hidden; }
 .pump-last { display: flex; flex-direction: column; padding: 15px 16px 14px; }
 .pump-kicker { font-size: 12.5px; color: var(--txt3); }

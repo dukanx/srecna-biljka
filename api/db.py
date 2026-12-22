@@ -92,6 +92,15 @@ def init_db():
         );
     """)
 
+    # Ručna zalivanja: dok pumpe nema, zalivanje je samo trenutak kad je neko
+    # pritisnuo "Zalio sam" na dashboardu. Pumpa i dalje piše u readings.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS waterings (
+            id         SERIAL PRIMARY KEY,
+            watered_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+
     cur.execute("SELECT COUNT(*) FROM plant_profiles")
     if cur.fetchone()[0] == 0:
         cur.executemany(

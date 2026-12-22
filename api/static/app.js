@@ -738,7 +738,91 @@ async function submitProfile(event) {
   }
 }
 
-// ── Zalivanje ──────────────────────────────────────────────────
+// ── Ručno zalivanje ────────────────────────────────────────────
+// Dok pumpe nema, zalivanje beleži dugme "Zalio sam". Upis traži API ključ,
+// isto kao izmena profila, a poslednji upis se može poništiti par minuta.
+const UNDO_MS = 2 * 60 * 1000;
+let undoId = null;
+let undoTimer = null;
+
+function renderWaterings(list) {
+  const lastEl = document.getElementById("water-last");
+  const logEl = document.getElementById("water-log");
+  if (!list.length) {
+    lastEl.innerHTML = '<span class="note">Još nije zabeleženo.</span>';
+    logEl.innerHTML = "";
+    return;
+  }
+
+  const last = new Date(list[0].watered_at);
+  lastEl.innerHTML =
+    `<span class="pump-kicker">Poslednji put zaliveno</span>` +
+    `<span class="big">${fmtDay(last)} u ${fmtClock(last)}</span>` +
+    `<span class="note">${fmtAgo(list[0].watered_at)}</span>`;
+
+  // Ranija zalivanja po danima, bez poslednjeg koji već stoji gore.
+  const days = [];
+  for (const w of list.slice(1)) {
+    const d = new Date(w.watered_at);
+    const key = dayKey(d);
+    let day = days.find((x) => x.key === key);
+    if (!day) { day = { key, date: d, times: [] }; days.push(day); }
+    day.times.unshift(fmtClock(d));
+  }
+  logEl.innerHTML = days.slice(0, 5).map((day) =>
+    `<li><span class="when">${fmtDay(day.date)}</span>` +
+    `<span class="times">${day.times.join(", ")}</span></li>`
+  ).join("");
+}
+
+async function loadWaterings() {
+  const { waterings } = await (await fetch("/api/waterings?limit=20")).json();
+  renderWaterings(waterings || []);
+}
+
+function showUndo(id) {
+  undoId = id;
+  document.getElementById("water-undo").hidden = id === null;
+  clearTimeout(undoTimer);
+  if (id !== null) undoTimer = setTimeout(() => showUndo(null), UNDO_MS);
+}
+
+async function recordWatering() {
+  const key = apiKey();
+  if (!key) return;
+  const btn = document.getElementById("water-btn");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/waterings", { method: "POST", headers: { "X-API-Key": key } });
+    if (res.status === 401) {
+      localStorage.removeItem("apiKey");
+      setStatus("Pogrešan API ključ, zalivanje nije zabeleženo.", "err");
+      return;
+    }
+    if (!res.ok) { setStatus("Zalivanje nije zabeleženo.", "err"); return; }
+    localStorage.setItem("apiKey", key);
+    const row = await res.json();
+    showUndo(row.id);
+    await loadWaterings();
+  } catch (e) {
+    setStatus("Server nije dostupan, zalivanje nije zabeleženo.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function undoWatering() {
+  if (undoId === null) return;
+  const key = apiKey();
+  if (!key) return;
+  const res = await fetch(`/api/waterings/${undoId}`, { method: "DELETE", headers: { "X-API-Key": key } });
+  if (!res.ok) { setStatus("Zalivanje nije poništeno.", "err"); return; }
+  showUndo(null);
+  setStatus("Zalivanje poništeno.", "ok");
+  await loadWaterings();
+}
+
+// ── Zalivanje pumpom (isključeno dok pumpa ne stigne) ──────────
 let pumpDeviceId = null;
 
 function fmtAgo(iso) {
@@ -892,7 +976,8 @@ function stopPolling() {
 
 async function refresh() {
   try {
-    await Promise.all([loadState(), loadHistory(), loadPump()]);
+    // loadPump() se vraća u listu kad pumpa stigne (vidi komentar u dashboard.html).
+    await Promise.all([loadState(), loadHistory(), loadWaterings()]);
     setStatus(`Ažurirano u ${new Date().toLocaleTimeString(LOCALE)}`, "ok");
   } catch (e) {
     setStatus("Greška pri učitavanju — pokušavam ponovo…", "err");
@@ -931,9 +1016,12 @@ async function init() {
     .addEventListener("click", () => document.getElementById("profile-dialog").close());
   document.getElementById("profile-form").addEventListener("submit", submitProfile);
 
+  document.getElementById("water-btn").addEventListener("click", recordWatering);
+  document.getElementById("water-undo-btn").addEventListener("click", undoWatering);
+
   registerServiceWorker();
 
-  await loadPumpDevice();
+  // await loadPumpDevice();  // pumpa je isključena dok ne stigne
   await loadProfiles();
   await refresh();
   startPolling();

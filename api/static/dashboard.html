@@ -95,7 +95,26 @@
       </div>
     </section>
 
-    <!-- Zalivanje -->
+    <!-- Ručno zalivanje: dugme beleži trenutak kad je biljka zalivena. -->
+    <h2 class="sec-title">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="var(--leaf)" aria-hidden="true">
+        <path d="M12 2.5c4.2 4.7 6.5 8.2 6.5 11.3A6.5 6.5 0 0 1 5.5 13.8C5.5 10.7 7.8 7.2 12 2.5Z"></path>
+      </svg>
+      Zalivanje
+    </h2>
+    <section class="card water">
+      <div class="water-head">
+        <div class="water-last" id="water-last"><span class="note">Još nije zabeleženo.</span></div>
+        <button type="button" class="water-btn" id="water-btn">Zalio sam</button>
+      </div>
+      <p class="water-undo" id="water-undo" hidden>
+        Zabeleženo. <button type="button" id="water-undo-btn">Poništi</button>
+      </p>
+      <ol class="pump-log" id="water-log"></ol>
+    </section>
+
+    <!-- Zalivanje pumpom: isključeno dok pumpa ne stigne. Kad se vrati, skini
+         komentar ovde i pozive loadPumpDevice()/loadPump() u app.js.
     <div id="pump-section" hidden>
       <h2 class="sec-title">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="var(--leaf)" aria-hidden="true">
@@ -112,6 +131,8 @@
         </p>
       </section>
     </div>
+
+    -->
 
     </aside>
 
