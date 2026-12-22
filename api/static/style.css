@@ -286,17 +286,6 @@ svg { display: block; }
   background-color: var(--bg);
 }
 
-.select-wrap.pill select {
-  background: var(--fill);
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--txt);
-  padding: 5px 24px 5px 11px;
-  text-align: left;
-}
-.select-wrap.pill svg { right: 9px; }
-
 /* ── Naslovi sekcija ────────────────────────────────── */
 .sec-title {
   font-size: 11.5px;
@@ -320,53 +309,40 @@ svg { display: block; }
 
 .list { overflow: hidden; }
 
-/* ── Očitavanja ─────────────────────────────────────── */
-.reading {
-  padding: 14px 16px 15px;
-  box-shadow: inset 0 -1px 0 var(--sep2);
+/* ── Opseg istorije ─────────────────────────────────── */
+/* Četiri dugmeta u jednom žlebu umesto padajuće liste: izbor je uvek na oku
+   i menja se jednim dodirom. */
+.range {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--fill);
 }
-.reading:last-child { box-shadow: none; }
-
-.reading-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.reading-name { display: flex; align-items: center; gap: 7px; font-size: 15.5px; }
-.reading-name .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--tone); }
-
-.reading-value { font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
-.reading-value .unit { font-size: 13px; font-weight: 500; color: var(--txt2); margin-left: 3px; }
-
-.gauge { position: relative; height: 9px; margin: 12px 0 9px; }
-.gauge-track {
-  position: absolute; top: 3px; left: 0; right: 0;
-  height: 3px; border-radius: 2px; background: var(--fill);
-}
-.gauge-band {
-  position: absolute; top: 3px;
-  height: 3px; border-radius: 2px; background: var(--tone); opacity: .4;
-}
-.gauge-mark {
-  position: absolute; top: 0;
-  width: 2px; height: 9px; border-radius: 1px; background: var(--tone);
-  transition: left .45s;
-}
-
-.reading-foot {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+.range button {
+  border: none;
+  background: transparent;
+  font: inherit;
   font-size: 12.5px;
+  font-weight: 500;
   color: var(--txt2);
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .2s, color .2s;
 }
+.range button[aria-checked="true"] {
+  background: var(--card);
+  color: var(--txt);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08), inset 0 0 0 .5px var(--sep);
+}
+.range button:focus-visible { outline: 2px solid var(--st); outline-offset: 1px; }
 
 /* ── Zalivanje ──────────────────────────────────────── */
-.pump-last { padding: 15px 16px 16px; }
-.pump-last .big { font-size: 29px; font-weight: 650; letter-spacing: -.6px; }
-.pump-last .note { font-size: 13.5px; color: var(--txt2); margin-top: 2px; }
+.pump { overflow: hidden; }
+.pump-last { display: flex; flex-direction: column; padding: 15px 16px 14px; }
+.pump-kicker { font-size: 12.5px; color: var(--txt3); }
+.pump-last .big { font-size: 24px; font-weight: 650; letter-spacing: -.4px; margin-top: 2px; }
+.pump-last .note { font-size: 13px; color: var(--txt2); margin-top: 3px; }
 
 .pump-log { list-style: none; }
 .pump-log li {
@@ -374,14 +350,37 @@ svg { display: block; }
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 16px;
-  font-size: 14.5px;
+  padding: 10px 16px;
+  font-size: 14px;
   box-shadow: inset 0 1px 0 var(--sep2);
 }
 .pump-log .when { color: var(--txt2); }
+.pump-log .times { text-align: right; }
+
+.pump-how {
+  padding: 11px 16px 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--txt3);
+  box-shadow: inset 0 1px 0 var(--sep2);
+  text-wrap: pretty;
+}
 
 /* ── Grafikoni ──────────────────────────────────────── */
+/* Na telefonu su grafikoni redovi jedne kartice, na kompu svaki je svoja
+   kartica u mreži (vidi dole). */
+.charts {
+  background: var(--card);
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 .5px var(--sep);
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  margin: 0 16px;
+  overflow: hidden;
+}
+
 .chart {
+  --plot-h: 132px;
   padding: 16px 18px 14px;
   box-shadow: inset 0 -1px 0 var(--sep2);
 }
@@ -392,21 +391,21 @@ svg { display: block; }
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 2px;
 }
 .chart-name { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 550; }
-.chart-name .dot { width: 5px; height: 5px; border-radius: 999px; background: var(--tone); }
-.chart-now { font-size: 19px; font-weight: 600; letter-spacing: -.2px; }
+.chart-name .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--tone); }
+.chart-now { font-size: 20px; font-weight: 600; letter-spacing: -.2px; color: var(--tone); }
 .chart-now .unit { font-size: 12px; font-weight: 500; color: var(--txt2); margin-left: 3px; }
 
-.chart-stats {
+.chart-meta {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--txt2);
-  margin-bottom: 10px;
+  margin: 1px 0 12px;
 }
+.chart-age { color: var(--txt3); }
 
 .chart-body { display: flex; gap: 8px; }
 .chart-axis {
@@ -414,22 +413,59 @@ svg { display: block; }
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 132px;
+  height: var(--plot-h);
   font-size: 11px;
-  color: var(--txt2);
+  color: var(--txt3);
   text-align: right;
   min-width: 26px;
   padding: 1px 0;
 }
-.chart-plot { flex: 1; height: 132px; overflow: visible; }
+.chart-plotwrap { position: relative; flex: 1; min-width: 0; }
+.chart-plot { width: 100%; height: var(--plot-h); overflow: visible; }
+
+/* Tačka na poslednjem merenju, da se odmah vidi gde je "sada". */
+.chart-pin {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 999px;
+  background: var(--tone);
+  box-shadow: 0 0 0 3px var(--card);
+  pointer-events: none;
+}
 
 .chart-xlabels {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  height: 14px;
   font-size: 11px;
-  color: var(--txt2);
+  color: var(--txt3);
   margin: 7px 0 0 34px;
 }
+.chart-xlabels .xl {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.chart-xlabels .xl.at-start { transform: none; }
+.chart-xlabels .xl.at-end { transform: translateX(-100%); }
+
+/* Na uskom ekranu sedam dana ne stane, pa ostaje svaki drugi dan. */
+@media (max-width: 420px) {
+  .chart-xlabels .xl.odd { display: none; }
+}
+
+/* Najniže, najviše i prosek kao tri mala polja, bez separatora između. */
+.chart-stats {
+  display: flex;
+  gap: 22px;
+  margin: 12px 0 0 34px;
+  font-size: 12px;
+}
+.chart-stats div { display: flex; align-items: baseline; gap: 5px; }
+.chart-stats dt { color: var(--txt3); }
+.chart-stats dd { color: var(--txt2); font-weight: 550; }
 
 .empty { padding: 18px 16px; font-size: 14px; color: var(--txt2); }
 
@@ -561,6 +597,73 @@ svg { display: block; }
 .btn-primary:active { transform: scale(.98); }
 .btn-primary:disabled { opacity: .5; cursor: default; }
 .btn-primary:focus-visible { outline: 2px solid var(--st); outline-offset: 2px; }
+
+/* ── Širi ekrani ─────────────────────────────────────── */
+/* Tablet: ista jedna kolona, samo šira, da grafikoni dobiju prostor. */
+@media (min-width: 640px) {
+  .shell { max-width: 640px; }
+  .chart { --plot-h: 160px; }
+}
+
+/* Komp: dve kolone. Levo je biljka (lice, profil, zalivanje), uske širine
+   kao na telefonu; desno istorija, gde svaki grafikon dobija svoju karticu.
+   Vlažnost tla je glavni podatak, pa ide preko cele širine i viša je. */
+@media (min-width: 960px) {
+  .shell { max-width: 1240px; padding: 0 40px; }
+  .topbar { padding: 40px 4px 26px; }
+  .topbar h1 { font-size: 36px; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .side, .main { min-width: 0; }
+
+  .card, .charts { margin: 0; }
+  .device { margin-top: 0; }
+  #face { width: 192px; height: 96px; }
+
+  .sec-title { margin: 28px 4px 10px; }
+  .sec-head { margin: 0 4px 12px; min-height: 31px; }
+  .sec-head .sec-title { margin: 0; }
+
+  .charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .chart, .chart:last-child {
+    --plot-h: 150px;
+    padding: 20px 22px 18px;
+    background: var(--card);
+    border-radius: 22px;
+    box-shadow: inset 0 0 0 .5px var(--sep);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  }
+  .chart[data-type="soil_humidity"] { grid-column: 1 / -1; --plot-h: 230px; }
+  .chart[data-type="soil_humidity"] .chart-now { font-size: 26px; }
+
+  .statusbar {
+    position: static;
+    margin-top: 36px;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    justify-content: flex-start;
+    padding: 14px 4px 28px;
+  }
+  .tail { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
